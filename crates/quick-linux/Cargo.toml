@@ -1,0 +1,23 @@
+[package]
+name = "aws-quick-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lightweight Rust Linux shell for AWS Quick (unofficial)"
+
+[[bin]]
+name = "aws-quick-linux"
+path = "src/main.rs"
+
+[features]
+default = []
+# GUI (GTK4 + WebKitGTK 6.0). Build on x86_64 Linux with --features gui.
+gui = ["dep:gtk4", "dep:webkit6"]
+
+[dependencies]
+quick-core = { path = "../quick-core" }
+serde_json = "1"
+
+# GUI deps are optional and target-only; they cannot build on Termux/Android.
+gtk4 = { version = "0.11", optional = true, features = ["v4_10"] }
+webkit6 = { version = "0.6", optional = true }

@@ -1,0 +1,17 @@
+[package]
+name = "quick-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Platform-independent core: helper supervision, auth session, deep links, SigV4, IPC defaults"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["rustls", "json"] }
+rustls = "0.21"
+webpki-roots = "0.25"
+base64 = "0.21"
+url = "2"
+sha2 = "0.10"
+hmac = "0.12"

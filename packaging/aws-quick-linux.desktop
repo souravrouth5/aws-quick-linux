@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AWS Quick (Linux, unofficial)
+Comment=Unofficial Rust recreation of the AWS Quick desktop shell
+Exec=aws-quick-linux launch
+Icon=aws-quick-linux
+Terminal=false
+Categories=Office;Network;
+StartupWMClass=dev.awsquick.linux
+MimeType=x-scheme-handler/amazonquick;x-scheme-handler/awsquick;
