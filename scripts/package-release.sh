@@ -31,6 +31,11 @@ install -d "$DEB/DEBIAN" "$DEB/usr/bin" "$DEB/usr/share/applications" \
 install -m 755 "$BIN" "$DEB/usr/bin/$NAME"
 install -m 644 "$ROOT/packaging/aws-quick-linux.desktop" "$DEB/usr/share/applications/$NAME.desktop"
 install -m 644 "$ROOT/packaging/aws-quick-linux.svg" "$DEB/usr/share/icons/hicolor/scalable/apps/$NAME.svg"
+for size in 16 24 32 48 64 128 256; do
+    install -d "$DEB/usr/share/icons/hicolor/${size}x${size}/apps"
+    install -m 644 "$ROOT/packaging/icons/$NAME-${size}.png" \
+        "$DEB/usr/share/icons/hicolor/${size}x${size}/apps/$NAME.png"
+done
 install -m 644 "$ROOT/README.md" "$DEB/usr/share/doc/$NAME/README.md"
 install -m 755 "$ROOT/scripts/extract-installer.sh" "$DEB/usr/share/aws-quick-linux/extract-installer.sh"
 cat > "$DEB/DEBIAN/control" <<EOF
@@ -49,6 +54,18 @@ Description: Unofficial lightweight Linux recreation of the AWS Quick desktop sh
    /usr/share/aws-quick-linux/extract-installer.sh
  once (it downloads Amazon's official installer), then sign in.
 EOF
+# Refresh the hicolor cache so menus/docks pick up a newly installed icon.
+cat > "$DEB/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications 2>/dev/null || true
+fi
+EOF
+chmod 755 "$DEB/DEBIAN/postinst"
 dpkg-deb --build --root-owner-group "$DEB" "$OUT/${NAME}_${VERSION}_${ARCH}.deb" >/dev/null
 # Stable alias: releases/latest/download/<name> always resolves to the newest
 # release, so install docs never need a <version> placeholder.
@@ -62,6 +79,7 @@ install -d "$TGZ"
 install -m 755 "$BIN" "$TGZ/$NAME"
 install -m 644 "$ROOT/packaging/aws-quick-linux.desktop" "$TGZ/$NAME.desktop"
 install -m 644 "$ROOT/packaging/aws-quick-linux.svg" "$TGZ/$NAME.svg"
+install -m 644 "$ROOT/packaging/icons/$NAME-256.png" "$TGZ/$NAME.png"
 install -m 755 "$ROOT/scripts/extract-installer.sh" "$TGZ/extract-installer.sh"
 install -m 644 "$ROOT/README.md" "$TGZ/README.md"
 tar -C "$WORK" -czf "$OUT/${NAME}-${VERSION}-${ARCH}.tar.gz" "${NAME}-${VERSION}"
