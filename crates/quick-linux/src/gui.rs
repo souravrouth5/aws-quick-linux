@@ -167,6 +167,8 @@ pub fn launch(cfg: Config) -> ExitCode {
 
         let header = gtk4::HeaderBar::new();
         window.set_titlebar(Some(&header));
+        // Taskbar/window icon from the hicolor theme (installed by the deb).
+        window.set_icon_name(Some("aws-quick-linux"));
 
         let webview = webkit6::WebView::new();
         if let Some(settings) = webkit6::prelude::WebViewExt::settings(&webview) {

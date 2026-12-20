@@ -26,9 +26,11 @@ trap 'rm -rf "$WORK"' EXIT
 # ---------------------------------------------------------------------------
 DEB="$WORK/${NAME}_${VERSION}_${ARCH}"
 install -d "$DEB/DEBIAN" "$DEB/usr/bin" "$DEB/usr/share/applications" \
-    "$DEB/usr/share/doc/$NAME" "$DEB/usr/share/aws-quick-linux"
+    "$DEB/usr/share/doc/$NAME" "$DEB/usr/share/aws-quick-linux" \
+    "$DEB/usr/share/icons/hicolor/scalable/apps"
 install -m 755 "$BIN" "$DEB/usr/bin/$NAME"
 install -m 644 "$ROOT/packaging/aws-quick-linux.desktop" "$DEB/usr/share/applications/$NAME.desktop"
+install -m 644 "$ROOT/packaging/aws-quick-linux.svg" "$DEB/usr/share/icons/hicolor/scalable/apps/$NAME.svg"
 install -m 644 "$ROOT/README.md" "$DEB/usr/share/doc/$NAME/README.md"
 install -m 755 "$ROOT/scripts/extract-installer.sh" "$DEB/usr/share/aws-quick-linux/extract-installer.sh"
 cat > "$DEB/DEBIAN/control" <<EOF
@@ -59,6 +61,7 @@ TGZ="$WORK/${NAME}-${VERSION}"
 install -d "$TGZ"
 install -m 755 "$BIN" "$TGZ/$NAME"
 install -m 644 "$ROOT/packaging/aws-quick-linux.desktop" "$TGZ/$NAME.desktop"
+install -m 644 "$ROOT/packaging/aws-quick-linux.svg" "$TGZ/$NAME.svg"
 install -m 755 "$ROOT/scripts/extract-installer.sh" "$TGZ/extract-installer.sh"
 install -m 644 "$ROOT/README.md" "$TGZ/README.md"
 tar -C "$WORK" -czf "$OUT/${NAME}-${VERSION}-${ARCH}.tar.gz" "${NAME}-${VERSION}"
