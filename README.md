@@ -29,6 +29,28 @@ See `../ANALYSIS.md` for the full reverse-engineering findings
 | Remaining helper bridges (`nook-http-invoke`, uploads/DLP, S3 presign get/put, QuickCollab media, legacy `nook-ws-*`) | ❌ next phase — returns `not_implemented_linux_v1` (binary payloads need a bridge encoding) |
 | Sign-in (`quick-suite-auth`, spaceneedle `#mbtc` scrape) | ✅ logic implemented + parser-tested; needs live test with your account |
 
+## Prebuilt releases
+
+Tagged releases (`v*`) are built by GitHub Actions (`.github/workflows/release.yml`)
+and attached to the GitHub Release as:
+
+- `aws-quick-linux_<version>_amd64.deb` — installs `/usr/bin/aws-quick-linux`,
+  the desktop entry and the extraction script at
+  `/usr/share/aws-quick-linux/extract-installer.sh`
+- `aws-quick-linux-<version>-amd64.tar.gz` — portable tree with the same pieces
+
+Both contain only this clean-room shell: the official renderer, preload and
+helper are still extracted locally, once, from Amazon's installer:
+
+```sh
+sudo apt install ./aws-quick-linux_<version>_amd64.deb   # GTK4 + WebKitGTK 6.0 pulled in
+/usr/share/aws-quick-linux/extract-installer.sh          # needs curl, 7z, python3
+aws-quick-linux                                         # sign in with your Quick account
+```
+
+Build the packages yourself with
+`scripts/package-release.sh <version> target/release/aws-quick-linux dist`.
+
 ## Build (your x86_64 laptop)
 
 ```sh

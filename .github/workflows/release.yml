@@ -1,0 +1,61 @@
+name: Release
+
+# Tag a commit (`git tag v0.1.0 && git push origin v0.1.0`) to build the GUI
+# shell on Ubuntu 24.04 and attach .deb / .tar.gz artifacts to a GitHub
+# Release. Nothing Amazon-owned is packaged: the release is this clean-room
+# shell plus the extraction script; users extract the official runtime once
+# on their own machine.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GUI build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test core
+        run: cargo test -p quick-core
+
+      - name: Build GUI shell
+        run: cargo build --release --features gui -p aws-quick-linux
+
+      - name: Package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.0.0-$(git rev-parse --short HEAD)"
+          fi
+          scripts/package-release.sh "$VERSION" target/release/aws-quick-linux dist
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "AWS Quick for Linux $GITHUB_REF_NAME" \
+            --generate-notes
+
+      - name: Upload workflow artifacts
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-quick-linux-${{ env.VERSION }}
+          path: dist/*
