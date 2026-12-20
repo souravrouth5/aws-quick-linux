@@ -137,17 +137,9 @@ pub fn wine_program() -> String {
             return w;
         }
     }
-    let on_path = Command::new("wine")
-        .arg("--version")
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if on_path {
-        return "wine".into();
-    }
+    // Prefer the 64-bit loader directly. /usr/bin/wine on Debian/Ubuntu is a
+    // wrapper that exports WINELOADER; under Wine 9.0 that makes the helper's
+    // Windows Python die in init_sys_streams ("WinError 6: Invalid handle").
     for cand in ["/usr/lib/wine/wine64", "/usr/lib/wine/wine"] {
         if std::path::Path::new(cand).exists() {
             return cand.into();
@@ -258,6 +250,16 @@ impl Helper {
             };
             env.retain(|(k, _)| k != "WINEDLLOVERRIDES");
             env.push(("WINEDLLOVERRIDES".into(), merged));
+        }
+        if std::env::var("AWS_QUICK_DEBUG").map(|v| v == "1").unwrap_or(false) {
+            let shown: Vec<_> = env
+                .iter()
+                .map(|(k, v)| {
+                    let secret = k.contains("TOKEN") || k.contains("SECRET") || k.contains("KEY");
+                    (k.clone(), if secret { "<redacted>".to_string() } else { v.clone() })
+                })
+                .collect();
+            eprintln!("[helper-spawn] program={} args={:?} env={shown:?}", cmd.program, cmd.args);
         }
         command
             .stdin(Stdio::piped())

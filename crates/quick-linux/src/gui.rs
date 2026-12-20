@@ -213,8 +213,16 @@ pub fn launch(cfg: Config) -> ExitCode {
         // it never fills up while the helper runs.
         let drain_state = state.clone();
         gtk4::glib::timeout_add_local(Duration::from_secs(1), move || {
+            let mut exit = None;
             if let Some(h) = drain_state.borrow_mut().helper.as_mut() {
                 h.poll_more();
+                if let Ok(Some(status)) = h.try_wait() {
+                    exit = Some(status);
+                }
+            }
+            if let Some(status) = exit {
+                eprintln!("[aws-quick-linux] helper exited: {status}");
+                drain_state.borrow_mut().helper = None;
             }
             gtk4::glib::ControlFlow::Continue
         });
