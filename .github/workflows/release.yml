@@ -49,14 +49,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          NOTES=$(cat <<'EOF'
+          ## Install
+
+          These packages contain only the clean-room Rust shell. The official
+          renderer, preload and Windows helper are **not** bundled: extract them
+          once from Amazon's installer on your own machine.
+
+          ### Debian / Ubuntu / Mint
+
+          ```sh
+          # 1. install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
+          sudo apt install ./aws-quick-linux_*_amd64.deb
+
+          # 2. Wine runs the official Windows helper
+          sudo apt install --no-install-recommends wine64
+
+          # 3. one-time extraction of the official runtime (needs curl, 7z, python3)
+          /usr/share/aws-quick-linux/extract-installer.sh
+
+          # 4. launch and sign in (the helper opens your browser)
+          aws-quick-linux
+          ```
+
+          ### Other distributions
+
+          ```sh
+          tar xzf aws-quick-linux-*-amd64.tar.gz
+          sudo install -m755 aws-quick-linux-*/aws-quick-linux /usr/local/bin/
+          ./aws-quick-linux-*/extract-installer.sh
+          aws-quick-linux
+          ```
+
+          Requires GTK 4 + WebKitGTK 6.0 and Wine. See the README for details.
+          EOF
+          )
           # Idempotent: a moved/re-pushed tag re-uploads over the existing
           # release instead of failing on "release already exists".
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes "$NOTES"
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
-              --title "AWS Quick for Linux $GITHUB_REF_NAME" \
-              --generate-notes
+              --title "AWS Quick for Linux $GITHUB_REF_NAME" --notes "$NOTES"
           fi
 
       - name: Upload workflow artifacts

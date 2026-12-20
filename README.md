@@ -15,6 +15,50 @@ installer) over a faithful `window.quickwork` preload shim.
 See `../ANALYSIS.md` for the full reverse-engineering findings
 (architecture, ports, auth flow, evidence map).
 
+## Installation
+
+Prebuilt packages are attached to the
+[GitHub releases](https://github.com/souravrouth5/aws-quick-linux/releases):
+`aws-quick-linux_<version>_amd64.deb` (Debian/Ubuntu/Mint) and
+`aws-quick-linux-<version>-amd64.tar.gz` (portable tree).
+
+The package contains only this clean-room shell. The official renderer,
+preload and Windows helper are **not** bundled or redistributed: they are
+extracted once on your machine from Amazon's own installer, for your own use
+under your Quick account.
+
+### Debian / Ubuntu / Mint
+
+```sh
+# 1. install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
+sudo apt install ./aws-quick-linux_<version>_amd64.deb
+
+# 2. Wine runs the official Windows helper
+sudo apt install --no-install-recommends wine64
+
+# 3. one-time extraction of the official runtime (needs curl, 7z, python3;
+#    downloads Amazon's ~510 MB installer)
+/usr/share/aws-quick-linux/extract-installer.sh
+
+# 4. launch and sign in (the helper opens your browser for SSO/social)
+aws-quick-linux
+```
+
+### Other distributions (tar.gz)
+
+```sh
+tar xzf aws-quick-linux-<version>-amd64.tar.gz
+sudo install -m755 aws-quick-linux-<version>/aws-quick-linux /usr/local/bin/
+./aws-quick-linux-<version>/extract-installer.sh
+aws-quick-linux
+```
+
+Runtime requirements: GTK 4 and WebKitGTK 6.0 (e.g. `webkitgtk6.0` on Fedora,
+`webkit2gtk-6.0` on Arch), plus Wine for the helper.
+
+The first launch takes a moment: the Wine-hosted helper needs ~30–40 s to boot
+before the window can connect. Building from source is described below.
+
 ## Status
 
 | Piece | State |
@@ -28,28 +72,6 @@ See `../ANALYSIS.md` for the full reverse-engineering findings
 | `nook-invoke-agent` (Gateway `/invocations/rpc` or AIDP DataPlane `qbs-event`) | ✅ implemented with the SNCS bearer token and working-session/outpost-id propagation; attribute normalization unit-tested against HTTP mocks, pending live-account validation |
 | Remaining helper bridges (`nook-http-invoke`, uploads/DLP, S3 presign get/put, QuickCollab media, legacy `nook-ws-*`) | ❌ next phase — returns `not_implemented_linux_v1` (binary payloads need a bridge encoding) |
 | Sign-in (`quick-suite-auth`, spaceneedle `#mbtc` scrape) | ✅ logic implemented + parser-tested; needs live test with your account |
-
-## Prebuilt releases
-
-Tagged releases (`v*`) are built by GitHub Actions (`.github/workflows/release.yml`)
-and attached to the GitHub Release as:
-
-- `aws-quick-linux_<version>_amd64.deb` — installs `/usr/bin/aws-quick-linux`,
-  the desktop entry and the extraction script at
-  `/usr/share/aws-quick-linux/extract-installer.sh`
-- `aws-quick-linux-<version>-amd64.tar.gz` — portable tree with the same pieces
-
-Both contain only this clean-room shell: the official renderer, preload and
-helper are still extracted locally, once, from Amazon's installer:
-
-```sh
-sudo apt install ./aws-quick-linux_<version>_amd64.deb   # GTK4 + WebKitGTK 6.0 pulled in
-/usr/share/aws-quick-linux/extract-installer.sh          # needs curl, 7z, python3
-aws-quick-linux                                         # sign in with your Quick account
-```
-
-Build the packages yourself with
-`scripts/package-release.sh <version> target/release/aws-quick-linux dist`.
 
 ## Build (your x86_64 laptop)
 
