@@ -227,7 +227,10 @@ pub fn launch(cfg: Config) -> ExitCode {
 
     // Keep the helper child reaped with us (best effort: killed on drop
     // when the process exits; Wine children may need the wrapper script).
-    let status = app.run();
+    // Pass an explicit argv: GTK's Application parses the process arguments
+    // and would treat the CLI word `launch` as a file to open ("This
+    // application can not open files") when started from the desktop entry.
+    let status = app.run_with_args(&["aws-quick-linux"]);
     ExitCode::from(status.get())
 }
 
