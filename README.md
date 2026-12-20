@@ -18,9 +18,9 @@ See `../ANALYSIS.md` for the full reverse-engineering findings
 ## Installation
 
 Prebuilt packages are attached to the
-[GitHub releases](https://github.com/souravrouth5/aws-quick-linux/releases):
-`aws-quick-linux_<version>_amd64.deb` (Debian/Ubuntu/Mint) and
-`aws-quick-linux-<version>-amd64.tar.gz` (portable tree).
+[GitHub releases](https://github.com/souravrouth5/aws-quick-linux/releases).
+The `latest` download URLs below always point at the newest release (the
+release page also keeps the versioned copies).
 
 The package contains only this clean-room shell. The official renderer,
 preload and Windows helper are **not** bundled or redistributed: they are
@@ -30,8 +30,9 @@ under your Quick account.
 ### Debian / Ubuntu / Mint
 
 ```sh
-# 1. install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
-sudo apt install ./aws-quick-linux_<version>_amd64.deb
+# 1. download and install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
+wget https://github.com/souravrouth5/aws-quick-linux/releases/latest/download/aws-quick-linux_amd64.deb
+sudo apt install ./aws-quick-linux_amd64.deb
 
 # 2. Wine runs the official Windows helper
 sudo apt install --no-install-recommends wine64
@@ -47,9 +48,10 @@ aws-quick-linux
 ### Other distributions (tar.gz)
 
 ```sh
-tar xzf aws-quick-linux-<version>-amd64.tar.gz
-sudo install -m755 aws-quick-linux-<version>/aws-quick-linux /usr/local/bin/
-./aws-quick-linux-<version>/extract-installer.sh
+wget https://github.com/souravrouth5/aws-quick-linux/releases/latest/download/aws-quick-linux-amd64.tar.gz
+tar xzf aws-quick-linux-amd64.tar.gz
+sudo install -m755 aws-quick-linux-*/aws-quick-linux /usr/local/bin/
+./aws-quick-linux-*/extract-installer.sh
 aws-quick-linux
 ```
 

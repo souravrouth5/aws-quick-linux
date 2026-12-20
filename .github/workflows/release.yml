@@ -59,8 +59,9 @@ jobs:
           ### Debian / Ubuntu / Mint
 
           ```sh
-          # 1. install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
-          sudo apt install ./aws-quick-linux_*_amd64.deb
+          # 1. download and install the shell (apt pulls in GTK4 + WebKitGTK 6.0)
+          wget https://github.com/souravrouth5/aws-quick-linux/releases/latest/download/aws-quick-linux_amd64.deb
+          sudo apt install ./aws-quick-linux_amd64.deb
 
           # 2. Wine runs the official Windows helper
           sudo apt install --no-install-recommends wine64
@@ -75,7 +76,8 @@ jobs:
           ### Other distributions
 
           ```sh
-          tar xzf aws-quick-linux-*-amd64.tar.gz
+          wget https://github.com/souravrouth5/aws-quick-linux/releases/latest/download/aws-quick-linux-amd64.tar.gz
+          tar xzf aws-quick-linux-amd64.tar.gz
           sudo install -m755 aws-quick-linux-*/aws-quick-linux /usr/local/bin/
           ./aws-quick-linux-*/extract-installer.sh
           aws-quick-linux

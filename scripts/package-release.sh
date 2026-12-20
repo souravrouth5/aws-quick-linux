@@ -48,6 +48,9 @@ Description: Unofficial lightweight Linux recreation of the AWS Quick desktop sh
  once (it downloads Amazon's official installer), then sign in.
 EOF
 dpkg-deb --build --root-owner-group "$DEB" "$OUT/${NAME}_${VERSION}_${ARCH}.deb" >/dev/null
+# Stable alias: releases/latest/download/<name> always resolves to the newest
+# release, so install docs never need a <version> placeholder.
+cp "$OUT/${NAME}_${VERSION}_${ARCH}.deb" "$OUT/${NAME}_${ARCH}.deb"
 
 # ---------------------------------------------------------------------------
 # tar.gz (flat, portable tree)
@@ -59,6 +62,7 @@ install -m 644 "$ROOT/packaging/aws-quick-linux.desktop" "$TGZ/$NAME.desktop"
 install -m 755 "$ROOT/scripts/extract-installer.sh" "$TGZ/extract-installer.sh"
 install -m 644 "$ROOT/README.md" "$TGZ/README.md"
 tar -C "$WORK" -czf "$OUT/${NAME}-${VERSION}-${ARCH}.tar.gz" "${NAME}-${VERSION}"
+cp "$OUT/${NAME}-${VERSION}-${ARCH}.tar.gz" "$OUT/${NAME}-${ARCH}.tar.gz"
 
 echo "artifacts in $OUT:"
 ls -l "$OUT"
