@@ -61,6 +61,8 @@ struct AppState {
     ws_slots: HashMap<String, WsSlot>,
     next_ws_gen: u64,
     discovery: discovery::DiscoveryCache,
+    /// Cached/coalesced SNCS session (Arc so worker threads can share it).
+    sncs_cache: std::sync::Arc<sncs::SncsCache>,
     /// Pushed by the renderer on cloud connect (`nook-set-working-session-id`).
     working_session_id: String,
     /// Outpost id for SNCS tool-session reuse (`nook-set-outpost-id`).
@@ -123,6 +125,7 @@ pub fn launch(cfg: Config) -> ExitCode {
         ws_slots: HashMap::new(),
         next_ws_gen: 1,
         discovery: discovery::DiscoveryCache::default(),
+        sncs_cache: std::sync::Arc::new(sncs::SncsCache::default()),
         working_session_id: String::new(),
         outpost_id: String::new(),
     }));
@@ -131,10 +134,19 @@ pub fn launch(cfg: Config) -> ExitCode {
         let probe_cfg = cfg.clone();
         let probe_token = instance_token.clone();
         std::thread::spawn(move || {
-            if helper::wait_healthy(&probe_cfg, &probe_token, Duration::from_secs(90)) {
-                eprintln!("[aws-quick-linux] helper healthy at {}", probe_cfg.outpost_url());
-            } else {
-                eprintln!("[aws-quick-linux] helper not healthy after 90s");
+            // Wine cold starts can take minutes on old laptops: keep probing
+            // in the background instead of giving up after one 90 s window.
+            let mut waited = 0u64;
+            loop {
+                if helper::wait_healthy(&probe_cfg, &probe_token, Duration::from_secs(15)) {
+                    eprintln!("[aws-quick-linux] helper healthy at {}", probe_cfg.outpost_url());
+                    return;
+                }
+                waited += 15;
+                if waited >= 600 {
+                    eprintln!("[aws-quick-linux] helper not healthy after {waited}s (the renderer keeps retrying)");
+                    return;
+                }
             }
         });
     }
@@ -703,7 +715,11 @@ fn handle_sync(channel: &str, args: &Value, state: &Rc<RefCell<AppState>>) -> Va
             }
             Value::Null
         }
-        "clipboard-write" | "nook-invalidate-sncs-session" => Value::Null,
+        "clipboard-write" => Value::Null,
+        "nook-invalidate-sncs-session" => {
+            st.sncs_cache.invalidate();
+            Value::Null
+        }
         "nook-set-working-session-id" => {
             drop(st);
             state.borrow_mut().working_session_id = arg_str(args, 0).unwrap_or_default();
@@ -837,12 +853,18 @@ fn start_ws_connect(
 }
 
 fn start_sncs_jwt_fetch(state: &Rc<RefCell<AppState>>, id: Value) {
-    let (outpost, token, tx) = {
+    let (outpost, token, tx, cache) = {
         let st = state.borrow();
-        (st.cfg.outpost_url(), st.instance_token.clone(), st.events_tx.clone())
+        (
+            st.cfg.outpost_url(),
+            st.instance_token.clone(),
+            st.events_tx.clone(),
+            st.sncs_cache.clone(),
+        )
     };
     std::thread::spawn(move || {
-        let value = match sncs::fetch(&outpost, &token) {
+        // The renderer needs a fresh token when it (re)opens the bidi WS.
+        let value = match cache.get(true, || sncs::fetch(&outpost, &token)) {
             Ok(session) => serde_json::to_value(session).unwrap_or(Value::Null),
             Err(e) => e.to_json_value(),
         };
@@ -852,17 +874,18 @@ fn start_sncs_jwt_fetch(state: &Rc<RefCell<AppState>>, id: Value) {
 
 fn start_cell_host_fetch(state: &Rc<RefCell<AppState>>, args: &Value, id: Value) {
     let fresh = args.get(0).and_then(|v| v.as_bool()).unwrap_or(false);
-    let (outpost, token, tx, cache) = {
+    let (outpost, token, tx, cache, sncs_cache) = {
         let st = state.borrow();
         (
             st.cfg.outpost_url(),
             st.instance_token.clone(),
             st.events_tx.clone(),
             st.discovery.clone(),
+            st.sncs_cache.clone(),
         )
     };
     std::thread::spawn(move || {
-        let value = match sncs::fetch(&outpost, &token) {
+        let value = match sncs_cache.get(false, || sncs::fetch(&outpost, &token)) {
             Ok(session) => match discovery::fetch_for_session(
                 &cache,
                 session.provider.as_deref(),
@@ -891,7 +914,7 @@ fn start_invoke_agent(state: &Rc<RefCell<AppState>>, args: &Value, id: Value) {
     let body = arg_str(args, 0).unwrap_or_default();
     let runtime_arn = arg_str(args, 1).unwrap_or_default();
     let agent_id = arg_str(args, 2).filter(|a| !a.is_empty());
-    let (outpost, token, tx, working, outpost_id) = {
+    let (outpost, token, tx, working, outpost_id, sncs_cache) = {
         let st = state.borrow();
         (
             st.cfg.outpost_url(),
@@ -899,12 +922,13 @@ fn start_invoke_agent(state: &Rc<RefCell<AppState>>, args: &Value, id: Value) {
             st.events_tx.clone(),
             st.working_session_id.clone(),
             st.outpost_id.clone(),
+            st.sncs_cache.clone(),
         )
     };
     std::thread::spawn(move || {
         let value = match invoke::ApiRequest::from_json_str(&body) {
             Err(e) => json!({"success": false, "error": e}),
-            Ok(req) => match sncs::fetch(&outpost, &token) {
+            Ok(req) => match sncs_cache.get(false, || sncs::fetch(&outpost, &token)) {
                 Err(e) => invoke::InvokeError::from_sncs(&e).to_json_value(),
                 Ok(session) => match invoke::invoke_agent(
                     &session,

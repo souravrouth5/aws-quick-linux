@@ -3,6 +3,8 @@
 //! to exactly the camelCase shape the renderer receives from `get-sncs-jwt`.
 
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -167,6 +169,67 @@ fn base64url_decode(s: &str) -> Option<Vec<u8>> {
     Some(v)
 }
 
+/// How long a successful session stays cached (same as the official main).
+pub const SESSION_CACHE_TTL: Duration = Duration::from_secs(30);
+/// A cached entry expires this long before the JWT `exp` claim.
+pub const SESSION_EXP_SKEW_MS: i64 = 60_000;
+
+fn now_unix_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn cache_expiry(session: &SncsSession) -> Option<Instant> {
+    let now_ms = now_unix_ms();
+    let mut expires = now_ms + SESSION_CACHE_TTL.as_millis() as i64;
+    if let Some(exp) = jwt_expiry_ms(&session.jwt) {
+        expires = expires.min(exp - SESSION_EXP_SKEW_MS);
+    }
+    if let Some(until) = session.usable_until {
+        expires = expires.min((until * 1000.0) as i64);
+    }
+    let remaining = expires - now_ms;
+    (remaining > 0).then(|| Instant::now() + Duration::from_millis(remaining as u64))
+}
+
+/// SNCS session cache with single-flight fetching, mirroring the official
+/// main process: 30 s TTL bounded by the JWT `exp` (minus 60 s skew) and
+/// `usable_until`, shared between concurrent callers, bypassed (but still
+/// stored) by `get-sncs-jwt`, cleared by `nook-invalidate-sncs-session`.
+#[derive(Default)]
+pub struct SncsCache {
+    entry: Mutex<Option<(SncsSession, Instant)>>,
+}
+
+impl SncsCache {
+    pub fn get(
+        &self,
+        fresh: bool,
+        fetch: impl FnOnce() -> Result<SncsSession, SncsError>,
+    ) -> Result<SncsSession, SncsError> {
+        let mut guard = self.entry.lock().unwrap_or_else(|e| e.into_inner());
+        if !fresh {
+            if let Some((session, expires_at)) = guard.as_ref() {
+                if Instant::now() < *expires_at {
+                    return Ok(session.clone());
+                }
+            }
+        }
+        let result = fetch();
+        *guard = match &result {
+            Ok(session) => cache_expiry(session).map(|at| (session.clone(), at)),
+            Err(_) => None,
+        };
+        result
+    }
+
+    pub fn invalidate(&self) {
+        *self.entry.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,6 +262,81 @@ mod tests {
         assert_eq!(jwt_expiry_ms("eyJhbGciOiJub25lIn0.eyJleHAiOjE3MDAwMDAwMDB9.sig"), Some(1_700_000_000_000));
         assert_eq!(jwt_expiry_ms("not-a-jwt"), None);
     }
+    fn test_session(jwt: &str) -> SncsSession {
+        SncsSession {
+            jwt: jwt.into(),
+            actor_arn: None,
+            ws_host: None,
+            tenant_url: "https://t.example".into(),
+            embed_host: String::new(),
+            surface: surface().into(),
+            ws_path: None,
+            ws_replay_enabled: false,
+            provider: None,
+            account_id: None,
+            region: None,
+            usable_until: None,
+            account_name: None,
+            console_account_url: None,
+        }
+    }
+
+    #[test]
+    fn cache_shares_bypasses_invalidates_and_skips_errors() {
+        use std::cell::Cell;
+        let calls = Cell::new(0);
+        let cache = SncsCache::default();
+        let fetch = |jwt: &str| {
+            calls.set(calls.get() + 1);
+            Ok(test_session(jwt))
+        };
+        // Concurrent/sequential non-fresh callers share one fetch.
+        assert_eq!(cache.get(false, || fetch("a")).unwrap().jwt, "a");
+        assert_eq!(cache.get(false, || fetch("b")).unwrap().jwt, "a");
+        assert_eq!(calls.get(), 1);
+        // Fresh bypasses the cache but replaces it.
+        assert_eq!(cache.get(true, || fetch("c")).unwrap().jwt, "c");
+        assert_eq!(calls.get(), 2);
+        assert_eq!(cache.get(false, || fetch("d")).unwrap().jwt, "c");
+        // Invalidate forces the next fetch.
+        cache.invalidate();
+        assert_eq!(cache.get(false, || fetch("e")).unwrap().jwt, "e");
+        assert_eq!(calls.get(), 3);
+        // Errors are never cached (invalidate first so a fetch really runs).
+        cache.invalidate();
+        assert!(cache.get(false, || Err(SncsError::NoSession)).is_err());
+        assert_eq!(cache.get(false, || fetch("f")).unwrap().jwt, "f");
+        assert_eq!(calls.get(), 4);
+    }
+
+    #[test]
+    fn expired_sessions_are_not_cached() {
+        use std::cell::Cell;
+        // JWT already expired (exp 1700000000) -> nothing cached.
+        let expired_jwt = "eyJhbGciOiJub25lIn0.eyJleHAiOjE3MDAwMDAwMDB9.sig";
+        let calls = Cell::new(0);
+        let cache = SncsCache::default();
+        let fetch = || {
+            calls.set(calls.get() + 1);
+            Ok(test_session(expired_jwt))
+        };
+        cache.get(false, fetch).unwrap();
+        cache.get(false, fetch).unwrap();
+        assert_eq!(calls.get(), 2);
+        // usable_until in the past also prevents caching.
+        let calls = Cell::new(0);
+        let cache = SncsCache::default();
+        let fetch = || {
+            calls.set(calls.get() + 1);
+            let mut s = test_session("plain-token");
+            s.usable_until = Some(1.0);
+            Ok(s)
+        };
+        cache.get(false, fetch).unwrap();
+        cache.get(false, fetch).unwrap();
+        assert_eq!(calls.get(), 2);
+    }
+
     #[test]
     fn empty_token_is_no_session() {
         assert_eq!(fetch("http://127.0.0.1:9", ""), Err(SncsError::NoSession));

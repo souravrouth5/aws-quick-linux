@@ -65,7 +65,7 @@ before the window can connect. Building from source is described below.
 
 | Piece | State |
 |---|---|
-| `quick-core` (token, helper supervision, env allowlist, stdout protocol, SNCS session client, deep links, SigV4, local-folder guard, IPC defaults, Gateway WSS codec/client, cell discovery, `nook-invoke-agent`) | ✅ implemented, 59 unit tests passing (incl. live TLS loopback Gateway round-trip) |
+| `quick-core` (token, helper supervision, env allowlist, stdout protocol, SNCS session client, deep links, SigV4, local-folder guard, IPC defaults, Gateway WSS codec/client, cell discovery, `nook-invoke-agent`) | ✅ implemented, 61 unit tests passing (incl. live TLS loopback Gateway round-trip) |
 | Helper protocol vs. fake outpost (stdin token → `OUTPOST_PORT:` → `/health` → `/auth/sncs-session`) | ✅ verified locally, and live against the real helper under Wine |
 | Extraction script vs. real installer v1.2.4760 | ✅ verified (1,916 renderer files, preload.js, 4,730 helper files incl. `_internal/`) |
 | GUI (`--features gui`, GTK4 + WebKitGTK 6.0 via `webkit6` 0.6 / `gtk4` 0.11) | ✅ builds on x86_64 Linux (Mint 22.3, Rust 1.100, GTK 4.14.5, WebKitGTK 6.0 = 2.52.6) and arm64 Ubuntu 26.04; real extracted renderer boots under Xvfb and drives the 91-channel IPC bridge — sign-in screen renders |
