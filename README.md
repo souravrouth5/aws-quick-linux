@@ -61,6 +61,27 @@ Runtime requirements: GTK 4 and WebKitGTK 6.0 (e.g. `webkitgtk6.0` on Fedora,
 The first launch takes a moment: the Wine-hosted helper needs ~30–40 s to boot
 before the window can connect. Building from source is described below.
 
+## Uninstall
+
+```sh
+# stop a running instance first
+pkill -x aws-quick-linux; pkill -x quickwork-agent
+
+# the shell package (your extracted runtime is not owned by apt)
+sudo apt remove --purge aws-quick-linux
+
+# optional: official runtime, installer cache, profile/session data
+rm -rf ~/.local/share/aws-quick-linux ~/.cache/aws-quick-linux ~/.quickwork
+
+# optional: Wine and its default prefix, if nothing else uses them
+sudo apt remove --purge wine64
+sudo apt autoremove --purge
+rm -rf ~/.wine
+```
+
+Your Quick account and conversations live on AWS; only the local copies are
+removed. Reinstalling and signing in again restores them.
+
 ## Status
 
 | Piece | State |
